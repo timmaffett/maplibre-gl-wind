@@ -40,7 +40,7 @@ uniform windUniforms {
   float seed;
   vec4 viewportBounds;
   float viewportZoomChangeFactor;
-  vec2 imageUnscale;
+  vec4 imageUnscale;
   vec4 bounds;
 } wind;
 `;
@@ -57,7 +57,7 @@ export const windUniforms = {
     seed: 'f32',
     viewportBounds: 'vec4<f32>' as const,
     viewportZoomChangeFactor: 'f32',
-    imageUnscale: 'vec2<f32>' as const,
+    imageUnscale: 'vec4<f32>' as const,
     bounds: 'vec4<f32>' as const,
   },
 } as ShaderModule<WindUniformProps>;
@@ -91,7 +91,7 @@ const defaultColorRamp: ColorStop[] = [
 const defaultProps: DefaultProps<WindParticleLayerProps> = {
   ...LineLayer.defaultProps,
   image: { type: 'image', value: null, async: true },
-  imageUnscale: { type: 'array', value: [0, 0] },
+  imageUnscale: { type: 'array', value: [0, 0, 0, 0] },
   numParticles: { type: 'number', min: 1, max: 1000000, value: 8192 },
   maxAge: { type: 'number', min: 1, max: 255, value: 50 },
   speedFactor: { type: 'number', min: 0, max: 1000, value: 50 },
@@ -228,9 +228,11 @@ export default class WindParticleLayer<
           }
 
           vec2 getWindVelocity(vec4 windColor) {
-            vec2 unscale = vec2(${imageUnscale[0].toFixed(6)}, ${imageUnscale[1].toFixed(6)});
+            vec4 unscale = vec4(${imageUnscale[0].toFixed(6)}, ${imageUnscale[1].toFixed(6)}, ${imageUnscale[2].toFixed(6)}, ${imageUnscale[3].toFixed(6)});
             if(unscale[0] < unscale[1]) {
-              return mix(vec2(unscale[0]), vec2(unscale[1]), windColor.xy);
+              float u = mix(unscale[0], unscale[1], windColor.x);
+              float v = mix(unscale[2], unscale[3], windColor.y);
+              return vec2(u, v);
             } else {
               return windColor.xy;
             }

@@ -73,7 +73,12 @@ bool rasterHasValues(vec4 values) {
 
 vec2 rasterGetValues(vec4 colour) {
   if(wind.imageUnscale[0] < wind.imageUnscale[1]) {
-    return mix(vec2(wind.imageUnscale[0]), vec2(wind.imageUnscale[1]), colour.xy);
+    // Decode U with [imageUnscale[0], imageUnscale[1]]
+    // Decode V with [imageUnscale[2], imageUnscale[3]]
+    // This allows U and V to have independent value ranges in the texture.
+    float u = mix(wind.imageUnscale[0], wind.imageUnscale[1], colour.x);
+    float v = mix(wind.imageUnscale[2], wind.imageUnscale[3], colour.y);
+    return vec2(u, v);
   } else {
     return colour.xy;
   }
