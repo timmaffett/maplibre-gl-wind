@@ -89,27 +89,30 @@ export function generateWindTexture(
     return { x, y, u, v };
   });
 
-  let uMin = Infinity;
-  let uMax = -Infinity;
-  let vMin = Infinity;
-  let vMax = -Infinity;
-
   const uvGrid: Array<{ u: number; v: number }> = [];
+  let maxAbs = 1; // minimum range to avoid division by zero
 
   for (let y = 0; y < height; y++) {
     for (let x = 0; x < width; x++) {
       const { u, v } = idwInterpolate(x + 0.5, y + 0.5, uvPoints, power);
       uvGrid.push({ u, v });
-
-      uMin = Math.min(uMin, u);
-      uMax = Math.max(uMax, u);
-      vMin = Math.min(vMin, v);
-      vMax = Math.max(vMax, v);
+      maxAbs = Math.max(maxAbs, Math.abs(u), Math.abs(v));
     }
   }
 
-  const uRange = uMax - uMin || 1;
-  const vRange = vMax - vMin || 1;
+  // Use a single symmetric range [-maxAbs, +maxAbs] for BOTH U and V.
+  //
+  // The WindParticleLayer shader decodes both the R and G channels using
+  // a single `imageUnscale` vec2 uniform:
+  //
+  //   return mix(vec2(imageUnscale[0]), vec2(imageUnscale[1]), colour.xy);
+  //
+  // If U and V are encoded with different ranges (e.g. uRange=[-25,30],
+  // vRange=[-5,8]), but decoded with a single combined range, the decoded
+  // V values get a large spurious offset — causing wind directions to be
+  // rotated by ~90°. Using the same symmetric range for both channels
+  // ensures the shader decodes both components correctly.
+  const range = 2 * maxAbs;
 
   const canvas = document.createElement('canvas');
   canvas.width = width;
@@ -119,12 +122,10 @@ export function generateWindTexture(
 
   for (let i = 0; i < uvGrid.length; i++) {
     const { u, v } = uvGrid[i];
-    const normalizedU = (u - uMin) / uRange;
-    const normalizedV = (v - vMin) / vRange;
 
     const idx = i * 4;
-    imageData.data[idx] = Math.round(normalizedU * 255);
-    imageData.data[idx + 1] = Math.round(normalizedV * 255);
+    imageData.data[idx] = Math.round(((u + maxAbs) / range) * 255);
+    imageData.data[idx + 1] = Math.round(((v + maxAbs) / range) * 255);
     imageData.data[idx + 2] = 0;
     imageData.data[idx + 3] = 255;
   }
@@ -134,10 +135,10 @@ export function generateWindTexture(
   return {
     canvas,
     imageData,
-    uMin,
-    uMax,
-    vMin,
-    vMax,
+    uMin: -maxAbs,
+    uMax: maxAbs,
+    vMin: -maxAbs,
+    vMax: maxAbs,
     bounds,
   };
 }
